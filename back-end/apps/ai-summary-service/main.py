@@ -1,25 +1,51 @@
-from concurrent import futures
-import logging
-import grpc
-import summary_pb2
-import summary_pb2_grpc
+import os
+from flask import Flask, jsonify
+from flask_cors import CORS
+from dotenv import load_dotenv
 
-class SummaryService(summary_pb2_grpc.SummaryServiceServicer):
-    def SummarizeText(self, request, context):
-        text = request.text
-        # Mock summary logic for now
-        summary = f"Summary of: {text[:20]}..."
-        return summary_pb2.SummarizeResponse(summary=summary)
 
-def serve():
-    port = '50053'
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
-    summary_pb2_grpc.add_SummaryServiceServicer_to_server(SummaryService(), server)
-    server.add_insecure_port('[::]:' + port)
-    print("Server started, listening on " + port)
-    server.start()
-    server.wait_for_termination()
+from ai_service import generate_ai_analysis
 
+# 1. SETUP
+load_dotenv()
+app = Flask(__name__)
+CORS(app)
+
+# Dummy Data 
+yesterday_data = {
+    "date": "2026-01-17",
+    "heart_rate_avg": 72,
+    "falls_detected": 0,
+    "urine_incontinence_count": 1,
+    "mobility_score": 85
+}
+
+today_data = {
+    "date": "2026-01-18",
+    "heart_rate_avg": 105, 
+    "falls_detected": 1,
+    "urine_incontinence_count": 3,
+    "mobility_score": 45
+}
+
+# 2. API ENDPOINT
+@app.route('/sotercare-api', methods=['GET'])
+def get_full_status():
+    print(" Server: Request Received!")
+    
+  
+    ai_summary_text = generate_ai_analysis(yesterday_data, today_data)
+
+    return jsonify({
+        "status": "success",
+        "sensor_data": {
+            "yesterday": yesterday_data,
+            "today": today_data
+        },
+        "ai_report": ai_summary_text
+    })
+
+# 3. RUN SERVER
 if __name__ == '__main__':
-    logging.basicConfig()
-    serve()
+    print(" SoterCare Backend is Running on Port 5000...")
+    app.run(host='0.0.0.0', port=5000, debug=True)
